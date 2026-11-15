@@ -358,25 +358,28 @@ the text in an Org source block instead of a Markdown fenced block."
   (when (and (buffer-live-p origin-buf)
              (overlayp reference-ov)
              (overlay-buffer reference-ov))
-    (with-current-buffer (overlay-buffer reference-ov)
-      (let* ((beg (overlay-start reference-ov))
-             (end (overlay-end reference-ov))
-             (filename (buffer-file-name))
-             (lstart (line-number-at-pos beg))
-             (lend (line-number-at-pos end))
-             (content (buffer-substring-no-properties beg end)))
-        (concat
-         (format "\n\nIn buffer \"%s\"" origin-buf)
-         (and filename (format " (file \"%s\")" (abbreviate-file-name filename)))
-         (format ", lines %d - %d:\n" lstart lend)
-         (if org-block
-             (concat "#+begin_src " (gptel--strip-mode-suffix major-mode) "\n"
-                     (org-escape-code-in-string content) "\n#+end_src\n\n")
-           (concat "``` " (gptel--strip-mode-suffix major-mode) "\n"
-                   content "\n```\n\n"))
-         (and-let* ((links (gptel-inline--text-props beg end)))
-           (concat "\nHyperlinks in region:\n"
-                   (string-join links "\n"))))))))
+    (let ((same-buf (eq origin-buf (buffer-base-buffer))))
+      (with-current-buffer (overlay-buffer reference-ov)
+        (let* ((beg (overlay-start reference-ov))
+               (end (overlay-end reference-ov))
+               (filename (buffer-file-name))
+               (lstart (line-number-at-pos beg))
+               (lend (line-number-at-pos end))
+               (content (buffer-substring-no-properties beg end)))
+          (concat
+           (unless same-buf
+             (concat
+              (format "\n\nIn buffer \"%s\"" origin-buf)
+              (and filename (format " (file \"%s\")" (abbreviate-file-name filename)))
+              (format ", lines %d - %d:\n" lstart lend)))
+           (if org-block
+               (concat "#+begin_src " (gptel--strip-mode-suffix major-mode) "\n"
+                       (org-escape-code-in-string content) "\n#+end_src\n\n")
+             (concat "``` " (gptel--strip-mode-suffix major-mode) "\n"
+                     content "\n```\n\n"))
+           (and-let* ((links (gptel-inline--text-props beg end)))
+             (concat "\nHyperlinks in region:\n"
+                     (string-join links "\n")))))))))
 
 (defun gptel-inline--text-props (beg end)
   "Collect shr-url and image-url text properties between BEG and END.
